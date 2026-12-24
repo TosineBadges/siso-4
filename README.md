@@ -2,7 +2,7 @@
 
 **SISO (Snake In Snake Out)** is a fast-paced, arcade-style browser twist on the classic Snake game created by **Oluwatosin Bajomo**. Collect food, navigate glowing obstacles, and dodge fireballs from stage bosses across 10 vibrant stages and three escalating difficulty modes.
 
-🎮 **[Play SISO Live](https://vercel.app)**
+🎮 **[Play SISO Live](https://v0-siso-4.vercel.app)**
 
 ---
 
