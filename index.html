@@ -38,6 +38,13 @@ button{cursor:pointer}
 .btn:focus-visible,.diff button:focus-visible,select:focus-visible,.dir:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .btn.primary{background:var(--stage);color:#06110a;box-shadow:0 8px 30px -8px var(--stage)}
 .btn.primary:hover{filter:brightness(1.1)}
+.btn.ad{background:linear-gradient(135deg,#facc15,#f97316);color:#09090b;box-shadow:0 8px 30px -8px #facc15}
+.btn.ad:hover{filter:brightness(1.08)}
+.ad-box{background:var(--panel2);border:1px solid #facc15;border-radius:16px;padding:16px;width:100%;max-width:290px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.ad-tag{font-size:10px;text-transform:uppercase;letter-spacing:.2em;color:#facc15;background:rgba(250,204,21,.15);padding:3px 8px;border-radius:6px;font-weight:700}
+.ad-timer{font-family:Bungee,sans-serif;font-size:36px;color:#facc15;line-height:1}
+.ad-bar{width:100%;height:6px;background:var(--line);border-radius:999px;overflow:hidden}
+.ad-bar span{display:block;height:100%;background:linear-gradient(90deg,#facc15,#f97316);transition:width .25s linear}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
 .btn.ghost:hover{background:var(--panel2)}
 .btn.big{font-family:Bungee,sans-serif;font-size:20px;padding:18px 28px;width:100%}
@@ -573,6 +580,20 @@ function step(){
 function burst(x,y,color){
   for(let i=0;i<14;i++){const a=Math.random()*Math.PI*2,s=1+Math.random()*3;particles.push({x:(x+.5)*cell,y:(y+.5)*cell,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,color});}
 }
+function watchRewardAd(onReward) {
+  let left = 15;
+  const renderAd = () => {
+    overlay.className = 'overlay show';
+    overlay.innerHTML = `<div class="ad-box"><span class="ad-tag">Sponsored · +1 Life</span><div class="ad-timer">${left}s</div><p>SISO Pro Tip: Keep moving in circles during boss volleys!</p><div class="ad-bar"><span style="width:${((15 - left) / 15) * 100}%"></span></div></div>`;
+  };
+  renderAd();
+  const iv = setInterval(() => {
+    left--;
+    if (left > 0) renderAd();
+    else { clearInterval(iv); S.lives = Math.min(3, S.lives + 1); updateHUD(); jingle.stage(); onReward(); }
+  }, 1000);
+}
+
 function crash(kind){
   const bossFight=kind==='boss-ball';
   S.running=false; S.crashed=true; S.boss=null; S.lives--;
@@ -581,24 +602,43 @@ function crash(kind){
   const id=++token;
   setTimeout(()=>{
     if(id!==token) return;
-    if(S.lives<=0) return gameOver();
     const n=S.stage+1;
-    const retryBoss=()=>{
-      S.queue=[]; S.crashed=false; particles=[];
-      startBoss(); countdown();
+    const retryStage=()=>{
+      if(bossFight){ S.queue=[]; S.crashed=false; particles=[]; startBoss(); countdown(); }
+      else { resetStage(); countdown(); }
     };
+
+    if(S.lives<=0){
+      jingle.over(); saveBest();
+      showOverlay({
+        title:'Out of Lives!',
+        body:`You reached Stage ${n} with a score of ${S.score}. Watch a 15s ad for +1 life to keep going!`,
+        buttons:[
+          {label:'Watch 15s Ad (+1 Life)',ad:true,on:()=>watchRewardAd(retryStage)},
+          {label:'Play again',primary:true,on:newGame},
+          {label:'Menu',on:toMenu}
+        ]
+      });
+      return;
+    }
+
+    const buttons=[
+      {label:bossFight?`Retry Stage ${n} Boss`:`Retry Stage ${n}`,primary:true,on:retryStage}
+    ];
+    if(S.lives<3){
+      buttons.push({label:'Watch 15s Ad (+1 Life)',ad:true,on:()=>watchRewardAd(retryStage)});
+    }
+
     showOverlay({
       title: kind==='wall'?'Ouch! You hit the wall':kind==='obstacle'?'Ouch! You hit an obstacle':bossFight?'The boss hit you!':'Ouch! You bit yourself',
       body:bossFight
-        ? `${S.lives} ${S.lives===1?'life':'lives'} left. Retry the Stage ${n} boss fight. Your snake keeps its current size and colour; the boss starts its volley again.`
-        : `${S.lives} ${S.lives===1?'life':'lives'} left. Back to the start of Stage ${n} — your snake returns to its original size.`,
-      buttons:[{label:bossFight?`Retry Stage ${n} Boss`:`Retry Stage ${n}`,primary:true,on:()=>{
-        if(bossFight) retryBoss();
-        else {resetStage();countdown();}
-      }}]
+        ? `${S.lives} ${S.lives===1?'life':'lives'} left. Retry the Stage ${n} boss fight or watch a 15s ad to recover a life.`
+        : `${S.lives} ${S.lives===1?'life':'lives'} left. Back to the start of Stage ${n} — or watch a 15s ad to recover a life.`,
+      buttons
     });
   },700);
 }
+
 function stageClear(){
   S.running=false;
   S.boss=null;
@@ -610,6 +650,7 @@ function stageClear(){
     buttons:[{label:'Fight the boss',primary:true,on:startBoss}]
   });
 }
+
 function startBoss(){
   S.boss={total:5+S.stage,launched:0,balls:[],cooldown:650};
   S.running=true;
@@ -617,6 +658,7 @@ function startBoss(){
   acc=0;
   updateHUD();
 }
+
 function updateBoss(dt){
   const boss=S.boss;
   if(!boss) return;
@@ -639,11 +681,33 @@ function updateBoss(dt){
   boss.balls=boss.balls.filter(ball=>ball.x>-.7&&ball.x<COLS+.7&&ball.y>-.7&&ball.y<ROWS+.7);
   if(boss.launched===boss.total&&boss.balls.length===0) finishBoss();
 }
+
 function finishBoss(){
   S.running=false;
   S.boss=null;
   jingle.stage();
-  if(S.stage===STAGES.length-1) return victory();
+
+  if(S.stage===STAGES.length-1){
+    const order=['easy','medium','hard'];
+    const idx=order.indexOf(settings.diff);
+    const nextDiff=order[idx+1];
+
+    if(nextDiff){
+      settings.diff=nextDiff;
+      document.querySelectorAll('.diff button').forEach(b=>b.setAttribute('aria-checked',b.dataset.diff===nextDiff));
+
+      const firstStage=STAGES[0];
+      showOverlay({
+        title:`${order[idx].toUpperCase()} CLEARED!`,
+        body:`Amazing! Advancing automatically to ${nextDiff.toUpperCase()} mode. Get ready for faster speed from Stage 1!`,
+        extra:`<span class="swatch"><b style="background:${firstStage.c};box-shadow:0 0 10px ${firstStage.c}"></b>${firstStage.name} (${nextDiff.toUpperCase()})</span>`,
+        buttons:[{label:`Start ${nextDiff.toUpperCase()} Stage 1`,primary:true,on:()=>{S.stage=0;resetStage();countdown();}}]
+      });
+      return;
+    }
+    return victory();
+  }
+
   const next=STAGES[S.stage+1];
   showOverlay({
     title:'Boss defeated!',
@@ -679,7 +743,8 @@ function showOverlay({title,body,extra='',buttons=[]}){
   overlay.className='overlay show';
   overlay.innerHTML=`<h2>${title}</h2><p>${body}</p>${extra}<div class="btns"></div>`;
   const wrap=overlay.querySelector('.btns');
-  buttons.forEach(b=>{const el=document.createElement('button');el.className='btn '+(b.primary?'primary':'ghost');el.textContent=b.label;if(b.primary)el.dataset.primary='1';el.onclick=()=>{hideOverlay();b.on();};wrap.appendChild(el);});
+  buttons.forEach(b=>{const el=document.createElement('button');el.className='btn '+(b.primary?'primary':b.ad?'ad':'ghost');
+el.textContent=b.label;if(b.primary)el.dataset.primary='1';el.onclick=()=>{hideOverlay();b.on();};wrap.appendChild(el);});
   const p=wrap.querySelector('[data-primary]'); if(p) setTimeout(()=>p.focus({preventScroll:true}),50);
 }
 function hideOverlay(){ overlay.className='overlay'; overlay.innerHTML=''; }
