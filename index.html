@@ -181,6 +181,36 @@ input[type=range]{accent-color:#38bdf8;width:100%}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition:none!important}}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Full-Screen Rewarded Video Ad */
+.fullscreen-ad{
+  position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;
+  background:#000;z-index:9999;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+}
+.fullscreen-ad video{
+  position:absolute;inset:0;width:100%;height:100%;
+  object-fit:contain;background:#000;
+}
+.ad-hud-top{
+  position:absolute;top:max(18px,env(safe-area-inset-top));left:18px;right:18px;
+  display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:2;
+}
+.ad-pill{
+  background:rgba(7,7,13,.78);backdrop-filter:blur(6px);
+  border:1px solid rgba(250,204,21,.5);color:#facc15;
+  padding:8px 14px;border-radius:999px;font-size:13px;font-weight:700;
+}
+.ad-hud-bottom{
+  position:absolute;bottom:max(22px,env(safe-area-inset-bottom));left:18px;right:18px;
+  display:flex;flex-direction:column;gap:8px;z-index:2;
+}
+.ad-end-card{
+  position:relative;z-index:2;background:var(--panel);border:2px solid #facc15;
+  border-radius:22px;padding:28px 22px;width:100%;max-width:380px;
+  display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;
+  box-shadow:0 20px 60px rgba(0,0,0,.85);
+}
 </style>
 </head>
 <body>
@@ -581,20 +611,25 @@ function burst(x,y,color){
   for(let i=0;i<14;i++){const a=Math.random()*Math.PI*2,s=1+Math.random()*3;particles.push({x:(x+.5)*cell,y:(y+.5)*cell,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,color});}
 }
 function watchRewardAd(onReward) {
-  overlay.className = 'overlay show';
-  overlay.innerHTML = `
-    <div class="ad-box" id="adBox">
-      <span class="ad-tag">Watch to the end for +1 Life</span>
-      <video id="rewardVideo" src="ad.mp4" autoplay muted playsinline style="width:100%;max-height:170px;border-radius:10px;background:#000"></video>
-      <div class="ad-timer" id="adTimeLeft">15s</div>
-      <div class="ad-bar"><span id="adProgress" style="width:0%"></span></div>
-      <button id="unmuteAdBtn" class="btn ghost" style="font-size:12px;padding:6px 12px">Tap for Sound 🔊</button>
-    </div>`;
+  hideOverlay();
+  const fsAd = document.createElement('div');
+  fsAd.className = 'fullscreen-ad';
+  fsAd.innerHTML = `
+    <video id="rewardVideo" src="ad.mp4" autoplay muted playsinline></video>
+    <div class="ad-hud-top">
+      <span class="ad-pill" id="adTimeLeft">Reward in 15s</span>
+      <button id="unmuteAdBtn" class="btn ghost" style="background:rgba(7,7,13,.78);backdrop-filter:blur(6px);padding:8px 14px;font-size:13px">Tap for Sound 🔊</button>
+    </div>
+    <div class="ad-hud-bottom">
+      <div class="ad-bar" style="height:8px"><span id="adProgress" style="width:0%"></span></div>
+    </div>
+  `;
+  document.body.appendChild(fsAd);
 
-  const vid = document.getElementById('rewardVideo');
-  const timeEl = document.getElementById('adTimeLeft');
-  const barEl = document.getElementById('adProgress');
-  const unmuteBtn = document.getElementById('unmuteAdBtn');
+  const vid = fsAd.querySelector('#rewardVideo');
+  const timeEl = fsAd.querySelector('#adTimeLeft');
+  const barEl = fsAd.querySelector('#adProgress');
+  const unmuteBtn = fsAd.querySelector('#unmuteAdBtn');
 
   unmuteBtn.onclick = () => {
     vid.muted = !vid.muted;
@@ -604,34 +639,43 @@ function watchRewardAd(onReward) {
   vid.ontimeupdate = () => {
     const dur = vid.duration || 15;
     const rem = Math.max(0, Math.ceil(dur - vid.currentTime));
-    timeEl.textContent = `${rem}s`;
+    timeEl.textContent = `Reward in ${rem}s`;
     barEl.style.width = `${Math.min(100, (vid.currentTime / dur) * 100)}%`;
   };
 
-  // Show your link + Continue button once the video reaches the end
+  // Reward +1 life when video ends & show full-screen end card with your link
   vid.onended = () => {
     S.lives = Math.min(3, S.lives + 1);
     updateHUD();
     jingle.stage();
-    document.getElementById('adBox').innerHTML = `
-      <span class="ad-tag">Reward Unlocked · +1 Life</span>
-      <div class="ad-timer" style="font-size:26px">Thanks for Watching!</div>
-      <p style="font-size:13px">Check out the link below or jump straight back into your game.</p>
-      <a href="https://double-sage.onrender.com" target="_blank" rel="noopener noreferrer" class="btn ghost" style="width:100%;text-decoration:none;font-size:14px">
-        Visit Link ↗
-      </a>
-      <button id="claimLifeBtn" class="btn ad" style="width:100%">Continue Game (+1 Life)</button>
+
+    fsAd.innerHTML = `
+      <div class="ad-end-card">
+        <span class="ad-tag">Reward Unlocked · +1 Life</span>
+        <div class="ad-timer" style="font-size:28px">Thanks for Watching!</div>
+        <p style="font-size:14px;color:#cbd5e1;line-height:1.5">Visit our featured link below or jump straight back into your game.</p>
+        <a href="https://double-sage.onrender.com" target="_blank" rel="noopener noreferrer" class="btn ghost" style="width:100%;text-decoration:none;font-size:15px">
+          Play Double Sage Game ↗
+        </a>
+        <button id="claimLifeBtn" class="btn ad" style="width:100%;font-size:16px">Continue Game (+1 Life)</button>
+      </div>
     `;
 
-    document.getElementById('claimLifeBtn').onclick = () => {
-      hideOverlay();
+    fsAd.querySelector('#claimLifeBtn').onclick = () => {
+      fsAd.remove();
       onReward();
     };
   };
 
+  // Fallback if video fails to load so the player isn't trapped
   vid.onerror = () => {
     timeEl.textContent = 'Ad unavailable';
-    setTimeout(() => { S.lives = Math.min(3, S.lives + 1); updateHUD(); onReward(); }, 1500);
+    setTimeout(() => {
+      fsAd.remove();
+      S.lives = Math.min(3, S.lives + 1);
+      updateHUD();
+      onReward();
+    }, 1500);
   };
 }
 function crash(kind){
