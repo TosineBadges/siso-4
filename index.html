@@ -615,10 +615,12 @@ function watchRewardAd(onReward) {
   const fsAd = document.createElement('div');
   fsAd.className = 'fullscreen-ad';
   fsAd.innerHTML = `
-    <video id="rewardVideo" src="ad.mp4" autoplay muted playsinline></video>
+    <video id="rewardVideo" src="ad.mp4" playsinline></video>
     <div class="ad-hud-top">
       <span class="ad-pill" id="adTimeLeft">Reward in 15s</span>
-      <button id="unmuteAdBtn" class="btn ghost" style="background:rgba(7,7,13,.78);backdrop-filter:blur(6px);padding:8px 14px;font-size:13px">Tap for Sound 🔊</button>
+      <button id="unmuteAdBtn" class="btn ghost" style="background:rgba(7,7,13,.78);backdrop-filter:blur(6px);padding:8px 14px;font-size:13px">
+        ${settings.muted ? 'Tap for Sound 🔊' : 'Mute 🔇'}
+      </button>
     </div>
     <div class="ad-hud-bottom">
       <div class="ad-bar" style="height:8px"><span id="adProgress" style="width:0%"></span></div>
@@ -631,8 +633,20 @@ function watchRewardAd(onReward) {
   const barEl = fsAd.querySelector('#adProgress');
   const unmuteBtn = fsAd.querySelector('#unmuteAdBtn');
 
+  // Start unmuted unless the player turned game sound off
+  vid.muted = settings.muted;
+  vid.volume = settings.vol;
+
+  // Attempt to play with sound; if a strict browser blocks unmuted autoplay, fallback to muted so the video never freezes
+  vid.play().catch(() => {
+    vid.muted = true;
+    unmuteBtn.textContent = 'Tap for Sound 🔊';
+    vid.play();
+  });
+
   unmuteBtn.onclick = () => {
     vid.muted = !vid.muted;
+    if (!vid.muted && vid.volume === 0) vid.volume = 0.7;
     unmuteBtn.textContent = vid.muted ? 'Tap for Sound 🔊' : 'Mute 🔇';
   };
 
@@ -643,7 +657,6 @@ function watchRewardAd(onReward) {
     barEl.style.width = `${Math.min(100, (vid.currentTime / dur) * 100)}%`;
   };
 
-  // Reward +1 life when video ends & show full-screen end card with your link
   vid.onended = () => {
     S.lives = Math.min(3, S.lives + 1);
     updateHUD();
@@ -667,7 +680,6 @@ function watchRewardAd(onReward) {
     };
   };
 
-  // Fallback if video fails to load so the player isn't trapped
   vid.onerror = () => {
     timeEl.textContent = 'Ad unavailable';
     setTimeout(() => {
