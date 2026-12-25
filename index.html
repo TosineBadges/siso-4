@@ -584,7 +584,16 @@ function watchRewardAd(onReward) {
   let left = 15;
   const renderAd = () => {
     overlay.className = 'overlay show';
-    overlay.innerHTML = `<div class="ad-box"><span class="ad-tag">Sponsored · +1 Life</span><div class="ad-timer">${left}s</div><p>SISO Pro Tip: Keep moving in circles during boss volleys!</p><div class="ad-bar"><span style="width:${((15 - left) / 15) * 100}%"></span></div></div>`;
+    overlay.innerHTML = `
+      <div class="ad-box">
+        <span class="ad-tag">Sponsored · +1 Life</span>
+        <div class="ad-timer">${left}s</div>
+        <p>SISO Pro Tip: Keep moving in circles during boss volleys!</p>
+        <a href="https://double-sage.onrender.com" target="_blank" rel="noopener noreferrer" class="btn ghost" style="font-size:13px;padding:8px 14px;text-decoration:none">
+          Visit Link ↗
+        </a>
+        <div class="ad-bar"><span style="width:${((15 - left) / 15) * 100}%"></span></div>
+      </div>`;
   };
   renderAd();
   const iv = setInterval(() => {
@@ -593,7 +602,6 @@ function watchRewardAd(onReward) {
     else { clearInterval(iv); S.lives = Math.min(3, S.lives + 1); updateHUD(); jingle.stage(); onReward(); }
   }, 1000);
 }
-
 function crash(kind){
   const bossFight=kind==='boss-ball';
   S.running=false; S.crashed=true; S.boss=null; S.lives--;
