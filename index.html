@@ -581,26 +581,48 @@ function burst(x,y,color){
   for(let i=0;i<14;i++){const a=Math.random()*Math.PI*2,s=1+Math.random()*3;particles.push({x:(x+.5)*cell,y:(y+.5)*cell,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,color});}
 }
 function watchRewardAd(onReward) {
-  let left = 15;
-  const renderAd = () => {
-    overlay.className = 'overlay show';
-    overlay.innerHTML = `
-      <div class="ad-box">
-        <span class="ad-tag">Sponsored · +1 Life</span>
-        <div class="ad-timer">${left}s</div>
-        <p>SISO Pro Tip: Keep moving in circles during boss volleys!</p>
-        <a href="https://double-sage.onrender.com" target="_blank" rel="noopener noreferrer" class="btn ghost" style="font-size:13px;padding:8px 14px;text-decoration:none">
-          Visit Link ↗
-        </a>
-        <div class="ad-bar"><span style="width:${((15 - left) / 15) * 100}%"></span></div>
-      </div>`;
+  overlay.className = 'overlay show';
+  overlay.innerHTML = `
+    <div class="ad-box">
+      <span class="ad-tag">Watch to the end for +1 Life</span>
+      <video id="rewardVideo" src="ad.mp4" autoplay muted playsinline style="width:100%;max-height:170px;border-radius:10px;background:#000"></video>
+      <div class="ad-timer" id="adTimeLeft">15s</div>
+      <div class="ad-bar"><span id="adProgress" style="width:0%"></span></div>
+      <button id="unmuteAdBtn" class="btn ghost" style="font-size:12px;padding:6px 12px">Tap for Sound 🔊</button>
+    </div>`;
+
+  const vid = document.getElementById('rewardVideo');
+  const timeEl = document.getElementById('adTimeLeft');
+  const barEl = document.getElementById('adProgress');
+  const unmuteBtn = document.getElementById('unmuteAdBtn');
+
+  // Browsers require videos to start muted for reliable autoplay; let player unmute
+  unmuteBtn.onclick = () => {
+    vid.muted = !vid.muted;
+    unmuteBtn.textContent = vid.muted ? 'Tap for Sound 🔊' : 'Mute 🔇';
   };
-  renderAd();
-  const iv = setInterval(() => {
-    left--;
-    if (left > 0) renderAd();
-    else { clearInterval(iv); S.lives = Math.min(3, S.lives + 1); updateHUD(); jingle.stage(); onReward(); }
-  }, 1000);
+
+  // Update timer & progress bar based on actual video playback
+  vid.ontimeupdate = () => {
+    const dur = vid.duration || 15;
+    const rem = Math.max(0, Math.ceil(dur - vid.currentTime));
+    timeEl.textContent = `${rem}s`;
+    barEl.style.width = `${Math.min(100, (vid.currentTime / dur) * 100)}%`;
+  };
+
+  // Reward +1 life ONLY when the video finishes playing completely
+  vid.onended = () => {
+    S.lives = Math.min(3, S.lives + 1);
+    updateHUD();
+    jingle.stage();
+    onReward();
+  };
+
+  // Fallback if the video fails to load so the player isn't stuck
+  vid.onerror = () => {
+    timeEl.textContent = 'Ad unavailable';
+    setTimeout(() => { S.lives = Math.min(3, S.lives + 1); updateHUD(); onReward(); }, 1500);
+  };
 }
 function crash(kind){
   const bossFight=kind==='boss-ball';
