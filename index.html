@@ -116,6 +116,12 @@ select{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
 .mode-select button small{font-family:Geist,system-ui,sans-serif;font-size:11px;color:var(--muted);font-weight:500}
 .mode-select button[aria-checked="true"]{border-color:#a78bfa;background:rgba(167,139,250,.14)}
 .mode-select button:active{transform:scale(.97)}
+.skin-select{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.skin-select button{background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:10px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;font-family:Bungee,sans-serif;font-size:12px;transition:border-color .2s,background .2s,transform .12s}
+.skin-select button small{font-family:Geist,system-ui,sans-serif;font-size:11px;color:var(--muted);font-weight:500}
+.skin-select button[aria-checked="true"]{border-color:#38bdf8;background:rgba(56,189,248,.14)}
+.skin-select button.locked{opacity:.55;cursor:not-allowed}
+.skin-select button:not(.locked):active{transform:scale(.97)}
 .sounds{display:flex;flex-direction:column;gap:10px}
 .sound-row{display:grid;grid-template-columns:110px 1fr 46px;gap:10px;align-items:center}
 .sound-row span{font-size:14px;font-weight:600}
@@ -319,7 +325,10 @@ input[type=range]{accent-color:#38bdf8;width:100%}
         <button data-diff="hard" role="radio" aria-checked="false">HARD<small>Lightning fast</small></button>
       </div>
     </div>
-
+    <div class="m-skin">
+      <h3 class="label" id="skinLabel" style="margin-bottom:10px">Snake skin</h3>
+      <div class="skin-select" id="skinGrid" role="radiogroup" aria-labelledby="skinLabel"></div>
+    </div>
     <div class="m-sounds">
       <h3 class="label" style="margin-bottom:10px">Sounds</h3>
       <div class="sounds">
@@ -495,6 +504,47 @@ const jingle = {
 
 /* ---------------- Settings ---------------- */
 const settings = {mode:'classic', diff:'medium', intro:'charmer', eat:'chomp', wall:'crash', vol:.7, muted:false};
+const SKINS = [
+  { id: 'classic', name: 'CLASSIC', req: 'Default', unlocked: () => true },
+  { id: 'stripes', name: 'CYBER BANDS', req: 'Reach Stage 3', unlocked: () => getUnlocks().stage3 },
+  { id: 'fire', name: 'FIRE TRAIL', req: 'Beat Stage 10', unlocked: () => getUnlocks().stage10 },
+  { id: 'crown', name: 'ROYAL CROWN', req: 'Beat Boss Rush', unlocked: () => getUnlocks().bossrush }
+];
+settings.skin = 'classic';
+
+function getUnlocks(){
+  try { return JSON.parse(localStorage.getItem('siso_unlocks') || '{}'); } catch(e) { return {}; }
+}
+function unlockReward(key){
+  const u = getUnlocks();
+  if(!u[key]){
+    u[key] = true;
+    try { localStorage.setItem('siso_unlocks', JSON.stringify(u)); } catch(e) {}
+    renderSkins();
+  }
+}
+function renderSkins(){
+  const grid = document.getElementById('skinGrid');
+  if(!grid) return;
+  if(!SKINS.find(s => s.id === settings.skin && s.unlocked())) settings.skin = 'classic';
+  grid.innerHTML = SKINS.map(s => {
+    const ok = s.unlocked();
+    return `<button type="button" data-skin="${s.id}" role="radio" aria-checked="${settings.skin === s.id}" class="${ok ? '' : 'locked'}">
+      ${ok ? s.name : '🔒 ' + s.name}<small>${ok ? 'Unlocked' : s.req}</small>
+    </button>`;
+  }).join('');
+  grid.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    const skin = SKINS.find(x => x.id === b.dataset.skin);
+    if(!skin || !skin.unlocked()){
+      osc(master||ac()&&master,{type:'sawtooth',f:180,d:.12,v:.08});
+      return;
+    }
+    settings.skin = skin.id;
+    renderSkins();
+    osc(master||ac()&&master,{type:'triangle',f:740,d:.08,v:.1});
+  }));
+}
+renderSkins();
 function fillSelect(sel, kind){
   sel.innerHTML = Object.entries(SOUNDS[kind]).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('');
   sel.value = settings[kind];
@@ -886,6 +936,11 @@ function finishBoss(){
   S.running=false;
   S.boss=null;
   jingle.stage();
+if(S.stage >= 1) unlockReward('stage3'); // Unlocks Cyber Bands upon clearing Stage 2 (entering Stage 3)
+if(S.stage === STAGES.length - 1){
+  unlockReward('stage10');
+  if(settings.mode === 'bossrush') unlockReward('bossrush');
+}
   if(settings.mode==='bossrush'){ S.score+=150*(S.stage+1)*MULT[settings.diff]; updateHUD(); }
 
   if(S.stage===STAGES.length-1){
@@ -1013,17 +1068,37 @@ function draw(now){
   const n=S.snake.length;
   for(let i=n-1;i>=0;i--){
     const p=S.snake[i], k=1-(i/Math.max(n,8))*.55, pad=i===0?1:2;
-    ctx.fillStyle=S.crashed&&i===0?'#f43f5e':mix(st.c,k);
-    if(i===0){ctx.shadowColor=st.c;ctx.shadowBlur=14;}
+    let fill=mix(st.c,k);
+    if(settings.skin==='stripes') fill=i%2===0?st.c:(isLight?'#0f172a':'#ffffff');
+    else if(settings.skin==='fire') fill=i===0?'#facc15':i%2===0?'#f97316':'#ef4444';
+    else if(settings.skin==='crown') fill=i%2===0?'#facc15':'#eab308';
+
+    ctx.fillStyle=S.crashed&&i===0?'#f43f5e':fill;
+    if(i===0){ctx.shadowColor=fill;ctx.shadowBlur=14;}
     rr(p.x*s+pad,p.y*s+pad,s-pad*2,s-pad*2,s*.32); ctx.fill(); ctx.shadowBlur=0;
+
+    if(settings.skin==='fire' && i===n-1 && S.running && Math.random()<.35){
+      particles.push({x:(p.x+.5)*s,y:(p.y+.5)*s,vx:(Math.random()-.5)*1.4,vy:(Math.random()-.5)*1.4,life:.85,color:'#f97316'});
+    }
   }
-  // eyes
+  // eyes & royal crown
   const h=S.snake[0], [dx,dy]=V[S.dir], cx=(h.x+.5)*s, cy=(h.y+.5)*s;
   [[-dy,dx],[dy,-dx]].forEach(([ox,oy])=>{
     const ex=cx+dx*s*.15+ox*s*.2, ey=cy+dy*s*.15+oy*s*.2;
     ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(ex,ey,s*.13,0,7); ctx.fill();
     ctx.fillStyle='#0b0c16'; ctx.beginPath(); ctx.arc(ex+dx*s*.04,ey+dy*s*.04,s*.065,0,7); ctx.fill();
   });
+  if(settings.skin==='crown'){
+    ctx.fillStyle='#fef08a';
+    ctx.beginPath();
+    ctx.moveTo(h.x*s+s*.25, h.y*s+2);
+    ctx.lineTo(h.x*s+s*.35, h.y*s-5);
+    ctx.lineTo(h.x*s+s*.50, h.y*s-1);
+    ctx.lineTo(h.x*s+s*.65, h.y*s-5);
+    ctx.lineTo(h.x*s+s*.75, h.y*s+2);
+    ctx.closePath();
+    ctx.fill();
+  }
   // particles
   particles=particles.filter(p=>(p.life-=.035)>0);
   particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;ctx.globalAlpha=p.life;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,s*.1,0,7);ctx.fill();});
