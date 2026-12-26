@@ -23,7 +23,27 @@
 :root{
   --bg:#07070d;--panel:#11121c;--panel2:#171928;--line:#262940;
   --text:#f1f5f9;--muted:#9aa4b8;--stage:#22c55e;--danger:#f43f5e;
+  --board1:#0b0c16;--board2:#0f1122;
 }
+body.light{
+  --bg:#f1f5f9;--panel:#ffffff;--panel2:#e2e8f0;--line:#cbd5e1;
+  --text:#0f172a;--muted:#475569;
+  --board1:#ffffff;--board2:#f8fafc;
+}
+body.light #intro{background:radial-gradient(ellipse at center,#e0f2fe 0%,#f1f5f9 75%)}
+body.light .by{color:#334155}
+body.light .by strong{color:#0f172a}
+body.light .overlay{background:rgba(241,245,249,.92)}
+body.light .overlay.light{background:rgba(241,245,249,.45)}
+body.light .overlay p{color:#334155}
+body.light .btn.primary{color:#ffffff}
+.theme-btn{
+  position:fixed;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));
+  z-index:850;background:var(--panel);border:1px solid var(--line);color:var(--text);
+  border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;
+  box-shadow:0 4px 14px rgba(0,0,0,.15);display:flex;align-items:center;gap:6px;
+}
+.theme-btn:hover{background:var(--panel2)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{min-height:100%}
 body{background:var(--bg);color:var(--text);font-family:Geist,system-ui,sans-serif;overflow-x:hidden;-webkit-tap-highlight-color:transparent}
@@ -253,7 +273,7 @@ input[type=range]{accent-color:#38bdf8;width:100%}
 </style>
 </head>
 <body>
-
+<button id="themeBtn" class="theme-btn" type="button" aria-label="Toggle Light or Dark Mode">☀️ Light</button>
 <!-- Gate: needed so browsers allow the intro sound to play -->
 <section id="gate" class="screen active" aria-label="Start">
   <div class="gate-card">
@@ -351,6 +371,17 @@ input[type=range]{accent-color:#38bdf8;width:100%}
 </section>
 
 <script>
+const themeBtn = $('#themeBtn');
+function applyTheme(light){
+  document.body.classList.toggle('light', light);
+  themeBtn.textContent = light ? '🌙 Dark' : '☀️ Light';
+  try { localStorage.setItem('siso_theme', light ? 'light' : 'dark'); } catch(e) {}
+  if(S.snake) updateHUD();
+}
+try {
+  if(localStorage.getItem('siso_theme') === 'light') applyTheme(true);
+} catch(e) {}
+themeBtn.addEventListener('click', () => applyTheme(!document.body.classList.contains('light')));
 (() => {
 const $ = s => document.querySelector(s);
 const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5M5 11l7-7 7 7"/></svg>';
@@ -637,7 +668,8 @@ function updateHUD(){
     ? `<span class="stage-chip"></span>BOSS ${S.stage+1} · ${S.boss.launched}/${S.boss.total}`
     : `<span class="stage-chip"></span>${S.stage+1}/10`;
   $('#hudScore').textContent=S.score;
-  $('#hudLives').innerHTML=[0,1,2].map(i=>HEART(i<S.lives?'#f43f5e':'#2a2d44')).join('')+`<span class="sr-only">${S.lives} lives</span>`;
+  const emptyHeart=document.body.classList.contains('light')?'#cbd5e1':'#2a2d44';
+  $('#hudLives').innerHTML=[0,1,2].map(i=>HEART(i<S.lives?'#f43f5e':emptyHeart)).join('')+`<span class="sr-only">${S.lives} lives</span>`;
   $('#foodDots').innerHTML=Array.from({length:10},(_,i)=>`<i class="${i<S.eaten?'on':''}"></i>`).join('');
 }
 function queueDir(d){
@@ -936,9 +968,9 @@ function mix(h,k){const [r,g,b]=hexRgb(h);return `rgb(${r*k|0},${g*k|0},${b*k|0}
 function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 function draw(now){
   if(!S.snake) return;
-  const s=cell, W=s*COLS;
-  ctx.fillStyle='#0b0c16'; ctx.fillRect(0,0,W,W);
-  ctx.fillStyle='#0f1122';
+  const s=cell, W=s*COLS, isLight=document.body.classList.contains('light');
+  ctx.fillStyle=isLight?'#ffffff':'#0b0c16'; ctx.fillRect(0,0,W,W);
+  ctx.fillStyle=isLight?'#f1f5f9':'#0f1122';
   for(let x=0;x<COLS;x++)for(let y=0;y<ROWS;y++) if((x+y)%2) ctx.fillRect(x*s,y*s,s,s);
   // Stage obstacles are solid, glowing blocks that the snake must avoid.
   for(const p of obstacles()){
