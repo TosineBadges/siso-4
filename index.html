@@ -221,6 +221,7 @@ input[type=range]{accent-color:#38bdf8;width:100%}
     padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
     background: rgba(7, 7, 13, .92);
     backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     justify-content: center;
     gap: 12px;
   }
@@ -351,14 +352,18 @@ document.querySelectorAll('.play').forEach(b => b.innerHTML = PLAY);
 /* ---------------- Audio ---------------- */
 let AC, master, noiseBuf, introBus;
 function ac(){
-  if(!AC){
-    AC = new (window.AudioContext || window.webkitAudioContext)();
-    master = AC.createGain(); master.connect(AC.destination);
-    noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
-    const d = noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
-    applyVolume();
-  }
-  if(AC.state === 'suspended') AC.resume();
+  try {
+    if(!AC){
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if(!Ctx) return null;
+      AC = new Ctx();
+      master = AC.createGain(); master.connect(AC.destination);
+      noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+      const d = noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+      applyVolume();
+    }
+    if(AC && AC.state === 'suspended') AC.resume();
+  } catch(e) {}
   return AC;
 }
 function applyVolume(){ if(master) master.gain.value = settings.muted ? 0 : settings.vol; }
@@ -648,11 +653,11 @@ function watchRewardAd(onReward) {
   const fsAd = document.createElement('div');
   fsAd.className = 'fullscreen-ad';
   fsAd.innerHTML = `
-    <video id="rewardVideo" src="ad.mp4" playsinline></video>
+    <video id="rewardVideo" src="ad.mp4" autoplay muted playsinline webkit-playsinline preload="auto"></video>
     <div class="ad-hud-top">
       <span class="ad-pill" id="adTimeLeft">Reward in 15s</span>
-      <button id="unmuteAdBtn" class="btn ghost" style="background:rgba(7,7,13,.78);backdrop-filter:blur(6px);padding:8px 14px;font-size:13px">
-        ${settings.muted ? 'Tap for Sound 🔊' : 'Mute 🔇'}
+      <button id="unmuteAdBtn" class="btn ghost" style="background:rgba(7,7,13,.78);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:8px 14px;font-size:13px">
+        Tap for Sound 🔊
       </button>
     </div>
     <div class="ad-hud-bottom">
@@ -666,20 +671,25 @@ function watchRewardAd(onReward) {
   const barEl = fsAd.querySelector('#adProgress');
   const unmuteBtn = fsAd.querySelector('#unmuteAdBtn');
 
-  // Start unmuted unless the player turned game sound off
-  vid.muted = settings.muted;
-  vid.volume = settings.vol;
-
-  // Attempt to play with sound; if a strict browser blocks unmuted autoplay, fallback to muted so the video never freezes
-  vid.play().catch(() => {
-    vid.muted = true;
-    unmuteBtn.textContent = 'Tap for Sound 🔊';
-    vid.play();
-  });
+  // Try unmuting right away on desktop/Android; iOS will keep it muted until user taps "Tap for Sound"
+  if (!settings.muted) {
+    vid.muted = false;
+    vid.volume = settings.vol;
+    vid.play().then(() => {
+      unmuteBtn.textContent = 'Mute 🔇';
+    }).catch(() => {
+      vid.muted = true;
+      unmuteBtn.textContent = 'Tap for Sound 🔊';
+      vid.play().catch(() => {});
+    });
+  } else {
+    vid.play().catch(() => {});
+  }
 
   unmuteBtn.onclick = () => {
     vid.muted = !vid.muted;
     if (!vid.muted && vid.volume === 0) vid.volume = 0.7;
+    vid.play().catch(() => {});
     unmuteBtn.textContent = vid.muted ? 'Tap for Sound 🔊' : 'Mute 🔇';
   };
 
@@ -690,7 +700,7 @@ function watchRewardAd(onReward) {
     barEl.style.width = `${Math.min(100, (vid.currentTime / dur) * 100)}%`;
   };
 
-  vid.onended = () => {
+  const showEndCard = () => {
     S.lives = Math.min(3, S.lives + 1);
     updateHUD();
     jingle.stage();
@@ -713,14 +723,26 @@ function watchRewardAd(onReward) {
     };
   };
 
+  vid.onended = showEndCard;
+
+  // Fallback timer if video codec fails on iOS: still counts down 15s and shows your link at the end
   vid.onerror = () => {
-    timeEl.textContent = 'Ad unavailable';
-    setTimeout(() => {
-      fsAd.remove();
-      S.lives = Math.min(3, S.lives + 1);
-      updateHUD();
-      onReward();
-    }, 1500);
+    vid.remove();
+    const fallbackBanner = document.createElement('div');
+    fallbackBanner.className = 'ad-end-card';
+    fallbackBanner.innerHTML = `<span class="ad-tag">Sponsored Spotlight</span><div class="ad-timer" style="font-size:24px">SISO — Snake In Snake Out</div><p style="font-size:14px;color:#cbd5e1">Your extra life will unlock when the timer finishes!</p>`;
+    fsAd.insertBefore(fallbackBanner, fsAd.firstChild);
+
+    let left = 15;
+    const iv = setInterval(() => {
+      left--;
+      timeEl.textContent = `Reward in ${left}s`;
+      barEl.style.width = `${((15 - left) / 15) * 100}%`;
+      if (left <= 0) {
+        clearInterval(iv);
+        showEndCard();
+      }
+    }, 1000);
   };
 }
 function crash(kind){
