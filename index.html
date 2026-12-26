@@ -371,17 +371,17 @@ input[type=range]{accent-color:#38bdf8;width:100%}
 </section>
 
 <script>
-const themeBtn = $('#themeBtn');
+const themeBtn = document.getElementById('themeBtn');
 function applyTheme(light){
   document.body.classList.toggle('light', light);
-  themeBtn.textContent = light ? '🌙 Dark' : '☀️ Light';
+  if(themeBtn) themeBtn.textContent = light ? '🌙 Dark' : '☀️ Light';
   try { localStorage.setItem('siso_theme', light ? 'light' : 'dark'); } catch(e) {}
-  if(S.snake) updateHUD();
+  try { if(typeof updateHUD === 'function') updateHUD(); } catch(e) {}
 }
 try {
   if(localStorage.getItem('siso_theme') === 'light') applyTheme(true);
 } catch(e) {}
-themeBtn.addEventListener('click', () => applyTheme(!document.body.classList.contains('light')));
+if(themeBtn) themeBtn.addEventListener('click', () => applyTheme(!document.body.classList.contains('light')));
 (() => {
 const $ = s => document.querySelector(s);
 const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5M5 11l7-7 7 7"/></svg>';
