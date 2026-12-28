@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>SISO — Snake In Snake Out</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.svg">
+<meta name="theme-color" content="#07070d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SISO">
 <meta name="google-site-verification" content="jcVPe61b-sUEnIwnN0AJip_WrpkWN5aKyFLrslmSpR0" />
 <meta name="description" content="Play SISO — Snake In Snake Out by Oluwatosin Bajomo. Eat 10 foods, dodge boss fireballs across 10 stages, and conquer Easy, Medium, and Hard modes!">
 <meta name="keywords" content="SISO, Snake In Snake Out, SISO game, Oluwatosin Bajomo, browser snake game, arcade game">
@@ -341,6 +348,7 @@ input[type=range]{accent-color:#38bdf8;width:100%}
 
     <div class="menu-actions">
       <button id="startBtn" class="btn primary big">Start Game</button>
+      <button id="installAppBtn" class="btn ghost" type="button" style="display:none;width:100%">📲 Install App</button>
       <button id="replayBtn" class="btn ghost">Replay intro</button>
     </div>
     <p class="best" id="bestLine"></p>
@@ -1145,6 +1153,39 @@ board.addEventListener('pointerup',e=>{
   queueDir(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));
 });
 })();
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+let deferredPrompt = null;
+const installBtn = document.getElementById('installAppBtn');
+const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+
+// Show Install button on iPhone Safari (since Apple uses Share -> Add to Home Screen)
+if (isIos && !isStandalone && installBtn) {
+  installBtn.style.display = 'inline-flex';
+  installBtn.textContent = '📲 Add to Home Screen';
+  installBtn.onclick = () => {
+    alert('To install SISO on iPhone:\n1. Tap the Share button (square with arrow) at the bottom of Safari.\n2. Scroll down and tap "Add to Home Screen".');
+  };
+}
+
+// Show one-tap Install button on Android, Windows, and Mac Chrome/Edge
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  if (installBtn) {
+    installBtn.style.display = 'inline-flex';
+    installBtn.onclick = async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') installBtn.style.display = 'none';
+      deferredPrompt = null;
+    };
+  }
+});
 </script>
 </body>
 </html>
