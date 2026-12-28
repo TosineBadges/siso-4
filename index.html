@@ -1159,18 +1159,28 @@ if ('serviceWorker' in navigator) {
 
 let deferredPrompt = null;
 const installBtn = document.getElementById('installAppBtn');
-const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 
-// Show Install button on iPhone Safari (since Apple uses Share -> Add to Home Screen)
-if (isIos && !isStandalone && installBtn) {
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+});
+
+if (installBtn && !isStandalone) {
   installBtn.style.display = 'inline-flex';
-  installBtn.textContent = '📲 Add to Home Screen';
-  installBtn.onclick = () => {
-    alert('To install SISO on iPhone:\n1. Tap the Share button (square with arrow) at the bottom of Safari.\n2. Scroll down and tap "Add to Home Screen".');
+  installBtn.onclick = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') installBtn.style.display = 'none';
+      deferredPrompt = null;
+    } else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
+      alert('To install SISO on iPhone:\n1. Tap the Share button at the bottom of Safari.\n2. Tap "Add to Home Screen".');
+    } else {
+      alert('To install SISO:\n1. Tap your browser menu (⋮ or install icon in the address bar).\n2. Tap "Install App" or "Add to Home screen".');
+    }
   };
 }
-
 // Show one-tap Install button on Android, Windows, and Mac Chrome/Edge
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
