@@ -1,0 +1,25 @@
+<svg xmlns="http://w3.org" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="70%">
+      <stop offset="0%" stop-color="#171928"/>
+      <stop offset="100%" stop-color="#07070d"/>
+    </radialGradient>
+    <linearGradient id="snake" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4ade80"/>
+      <stop offset="100%" stop-color="#16a34a"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="18" y="18" width="476" height="476" rx="98" fill="none" stroke="#22c55e" stroke-width="8" opacity="0.35"/>
+  <!-- Glowing Food Orb -->
+  <circle cx="365" cy="145" r="34" fill="#f43f5e"/>
+  <circle cx="353" cy="133" r="10" fill="#ffffff" opacity="0.75"/>
+  <!-- Coiled Neon Snake -->
+  <path d="M135 370 H335 A45 45 0 0 0 380 325 V275 A45 45 0 0 0 335 230 H185 A45 45 0 0 1 140 185 V155 A35 35 0 0 1 175 120 H275"
+        fill="none" stroke="url(#snake)" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Snake Eyes -->
+  <circle cx="272" cy="107" r="9" fill="#ffffff"/>
+  <circle cx="275" cy="107" r="4.5" fill="#07070d"/>
+  <circle cx="272" cy="133" r="9" fill="#ffffff"/>
+  <circle cx="275" cy="133" r="4.5" fill="#07070d"/>
+</svg>
