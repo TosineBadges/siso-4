@@ -1,0 +1,18 @@
+{
+  "name": "SISO — Snake In Snake Out",
+  "short_name": "SISO",
+  "description": "Eat 10 foods, dodge boss fireballs across 10 stages, and conquer Easy, Medium, and Hard modes!",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07070d",
+  "theme_color": "#07070d",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
